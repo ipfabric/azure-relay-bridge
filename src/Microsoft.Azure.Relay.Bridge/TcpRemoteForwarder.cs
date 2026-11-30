@@ -235,7 +235,7 @@ namespace Microsoft.Azure.Relay.Bridge
             context.Response.StatusDescription = responseMessage.ReasonPhrase;
             foreach (KeyValuePair<string, IEnumerable<string>> header in responseMessage.Headers)
             {
-                if (string.Equals(header.Key, "Transfer-Encoding"))
+                if (IsHopByHopHeader(header.Key, responseMessage.Headers))
                 {
                     continue;
                 }
@@ -245,11 +245,24 @@ namespace Microsoft.Azure.Relay.Bridge
 
             foreach (KeyValuePair<string, IEnumerable<string>> header in responseMessage.Content.Headers)
             {
+                if (IsHopByHopHeader(header.Key, responseMessage.Headers))
+                {
+                    continue;
+                }
+
                 context.Response.Headers.Add(header.Key, string.Join(",", header.Value));
             }
 
             var responseStream = await responseMessage.Content.ReadAsStreamAsync();
             await responseStream.CopyToAsync(context.Response.OutputStream);
+        }
+
+        static readonly string[] HopByHopHeaders = { "Connection", "Keep-Alive", "Proxy-Connection", "TE", "Trailer", "Transfer-Encoding", "Upgrade" };
+
+        internal static bool IsHopByHopHeader(string headerName, HttpResponseHeaders responseHeaders)
+        {
+            return HopByHopHeaders.Contains(headerName, StringComparer.OrdinalIgnoreCase) ||
+                responseHeaders.Connection.Contains(headerName, StringComparer.OrdinalIgnoreCase);
         }
 
         void SendErrorResponse(Exception e, RelayedHttpListenerContext context)

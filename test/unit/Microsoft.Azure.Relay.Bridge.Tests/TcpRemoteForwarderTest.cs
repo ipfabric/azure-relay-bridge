@@ -76,6 +76,31 @@ namespace Microsoft.Azure.Relay.Bridge.Test
             Assert.Equal(expected, target.AbsoluteUri);
         }
 
+        [Theory]
+        [InlineData("Connection", null, true)]
+        [InlineData("Keep-Alive", null, true)]
+        [InlineData("proxy-connection", null, true)]
+        [InlineData("TE", null, true)]
+        [InlineData("Trailer", null, true)]
+        [InlineData("transfer-encoding", null, true)]
+        [InlineData("Upgrade", null, true)]
+        [InlineData("X-Hop", "close, x-hop", true)]
+        [InlineData("x-hop", "X-Hop", true)]
+        [InlineData("X-Other", "close, X-Hop", false)]
+        [InlineData("Content-Length", null, false)]
+        [InlineData("Content-Type", "close", false)]
+        [InlineData("Set-Cookie", null, false)]
+        [InlineData("Location", null, false)]
+        public void HopByHopResponseHeadersAreNotCopied(string headerName, string connection, bool expected)
+        {
+            var response = new HttpResponseMessage();
+            if (connection != null)
+            {
+                response.Headers.Add("Connection", connection);
+            }
+            Assert.Equal(expected, TcpRemoteForwarder.IsHopByHopHeader(headerName, response.Headers));
+        }
+
         [Fact]
         public async Task ForwarderHandlerDoesNotShareCookiesBetweenRequests()
         {
