@@ -79,7 +79,7 @@ namespace Microsoft.Azure.Relay.Bridge {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid -e/AzureRelayEndpoint value. {0}: {1}..
+        ///   Looks up a localized string similar to Invalid -e/AzureRelayEndpoint value. {0}.
         /// </summary>
         internal static string MsgConfigInvalidAzureRelayEndpointValue {
             get {

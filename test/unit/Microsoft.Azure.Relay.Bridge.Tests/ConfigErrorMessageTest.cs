@@ -39,6 +39,7 @@ namespace Microsoft.Azure.Relay.Bridge.Test
         [InlineData("-x", "Endpoint=sb://ns.example/;" + Marker + "=1")]
         [InlineData("-k", Marker + "!!")]
         [InlineData("-K", Marker + "+/=")]
+        [InlineData("-e", "Endpoint=sb://ns.example/;SharedAccessKey=" + Marker + "=")]
         public void CommandLineValueIsNotInMessage(string option, string value)
         {
             var ex = Assert.IsType<ArgumentOutOfRangeException>(LoadCommandLine(option, value));
@@ -85,6 +86,7 @@ namespace Microsoft.Azure.Relay.Bridge.Test
         [InlineData("LocalForward:\n  - RelayName: r\n    BindPort: 1\n    ConnectionString: Endpoint=sb://ns.example/;" + Marker + "\n", "ConnectionString")]
         [InlineData("AzureRelaySharedAccessKey: \"" + Marker + "\n", "AzureRelaySharedAccessKey")]
         [InlineData("ConnectionAttempts: " + Marker + "\n", "ConnectionAttempts")]
+        [InlineData("AzureRelayEndpoint: Endpoint=sb://ns.example/;SharedAccessKey=" + Marker + "=\n", "AzureRelayEndpoint")]
         public void ConfigFileValueIsNotInMessage(string content, string setting)
         {
             var ex = LoadConfigFile(content);

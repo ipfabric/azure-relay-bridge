@@ -118,7 +118,7 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
                     {
                         throw BridgeEventSource.Log.ArgumentOutOfRange(
                             nameof(AzureRelayEndpoint),
-                            string.Format(Strings.MsgConfigInvalidAzureRelayEndpointValue, e.Message, val),
+                            string.Format(Strings.MsgConfigInvalidAzureRelayEndpointValue, e.Message),
                             this);
                     }
                 }
