@@ -66,6 +66,9 @@ namespace Microsoft.Azure.Relay.Bridge.Test
         [InlineData("-k" + Marker + "=abc")]
         [InlineData("-k", "AAAA", "-k" + Marker + "=")]
         [InlineData("-s" + Marker)]
+        [InlineData("--shared-access-key" + Marker + "abc=")]
+        [InlineData("--shared-access-key" + Marker + "abcd")]
+        [InlineData("-K", "AAAA", "-K", "--" + Marker)]
         public void CommandLineParseErrorDoesNotQuoteValue(params string[] args)
         {
             var ex = Assert.IsType<CommandParsingException>(LoadCommandLine(args));
@@ -73,10 +76,10 @@ namespace Microsoft.Azure.Relay.Bridge.Test
         }
 
         [Fact]
-        public void CommandLineParseErrorStillNamesUnknownOption()
+        public void CommandLineParseErrorStillNamesOptionWithMissingValue()
         {
-            var ex = Assert.IsType<UnrecognizedCommandParsingException>(LoadCommandLine("--bogus"));
-            Assert.Contains("--bogus", ex.Message);
+            var ex = Assert.IsAssignableFrom<CommandParsingException>(LoadCommandLine("--shared-access-key"));
+            Assert.Contains("shared-access-key", ex.Message);
         }
 
         [Theory]

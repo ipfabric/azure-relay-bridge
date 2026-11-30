@@ -84,9 +84,11 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
                 string value = arg;
                 if (arg.StartsWith("--"))
                 {
-                    // A long option can carry its value inline as --name=value or --name:value.
+                    // A long option can carry its value inline as --name=value or --name:value. A value typed
+                    // without a separator, as in --namevalue, turns the whole token into an unrecognized option,
+                    // so a token without an inline value is checked as a whole.
                     int separator = arg.IndexOfAny(new[] { '=', ':' });
-                    value = separator < 0 ? null : arg.Substring(separator + 1);
+                    value = separator >= 0 && separator < arg.Length - 1 ? arg.Substring(separator + 1) : arg;
                 }
                 else if (arg.StartsWith("-"))
                 {
