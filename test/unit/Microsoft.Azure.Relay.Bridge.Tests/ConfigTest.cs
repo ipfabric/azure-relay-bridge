@@ -921,5 +921,41 @@ namespace Microsoft.Azure.Relay.Bridge.Test
             Assert.False(remoteForward.RefusesStreamConnections);
         }
 
+        [Theory]
+        [InlineData(
+            "RemoteForward : \n" +
+            "  - RelayName : tcp\n" +
+            "    Host : localhost\n" +
+            "    HostPort : 22\n" +
+            "    HttpRequestsOnly : true\n")]
+        [InlineData(
+            "RemoteForward : \n" +
+            "  - RelayName : tcp\n" +
+            "    HttpRequestsOnly : true\n" +
+            "    Bindings :\n" +
+            "      - Host : localhost\n" +
+            "        HostPort : 8080\n" +
+            "        Http : true\n" +
+            "      - Host : localhost\n" +
+            "        HostPort : 22\n")]
+        public void HttpRequestsOnlyWithANonHttpBindingIsAConfigError(string yaml)
+        {
+            string configFileName = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(configFileName, yaml);
+
+                var e = Assert.Throws<ConfigException>(() => Config.LoadConfigFile(configFileName));
+
+                Assert.Equal(configFileName, e.FileName);
+                Assert.Contains("HttpRequestsOnly", e.Message);
+                Assert.Contains("tcp", e.Message);
+            }
+            finally
+            {
+                File.Delete(configFileName);
+            }
+        }
+
     }
 }

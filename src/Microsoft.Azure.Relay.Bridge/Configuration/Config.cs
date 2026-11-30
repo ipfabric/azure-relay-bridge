@@ -1160,6 +1160,14 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
                                                 $"Invalid configuration file: {fileName}",
                                                 null);
                                         }
+                                        foreach (var remoteForward in cfg.RemoteForward)
+                                        {
+                                            if (remoteForward.HttpRequestsOnly && !remoteForward.Bindings.TrueForAll(b => b.Http))
+                                            {
+                                                throw BridgeEventSource.Log.ThrowingException(new ConfigException(
+                                                    fileName, $"RemoteForward {remoteForward.RelayName}: HttpRequestsOnly requires Http: true on every binding."));
+                                            }
+                                        }
                                         return cfg;
                                     }
                                 }
