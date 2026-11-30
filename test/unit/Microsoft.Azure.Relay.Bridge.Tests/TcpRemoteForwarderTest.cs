@@ -10,7 +10,7 @@ namespace Microsoft.Azure.Relay.Bridge.Test
 
     public class TcpRemoteForwarderTest
     {
-        const string RelayHost = "https://ns.servicebus.windows.net";
+        const string RelayHost = "sb://ns.servicebus.windows.net";
 
         [Theory]
         [InlineData("http://target:8080/", "/relay/a/b", "http://target:8080/a/b")]
