@@ -55,7 +55,7 @@ namespace Microsoft.Azure.Relay.Bridge
             {
                 httpHandler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
             }
-            // A proxy from the environment must not receive requests meant for this machine.
+            // A proxy from the environment or the system settings must not receive requests meant for this machine.
             if ( string.Equals(targetServer, "localhost", StringComparison.OrdinalIgnoreCase) ||
                  (IPAddress.TryParse(targetServer, out var address) && IPAddress.IsLoopback(address)) )
             {
@@ -134,7 +134,7 @@ namespace Microsoft.Azure.Relay.Bridge
             }
             catch (Exception e)
             {
-                // The message can quote a request header value.
+                // Keep exception details out of stdout; they go to the event source at warning level.
                 Console.WriteLine($"Error: {e.GetType().Name}");
                 BridgeEventSource.Log.HandledExceptionAsWarning(handleRequestActivity, e);
                 SendErrorResponse(e, ctx);
