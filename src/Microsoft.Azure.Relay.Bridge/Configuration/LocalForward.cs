@@ -41,11 +41,11 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
                 {
                     relayConnectionStringBuilder = ((val != null) ? new RelayConnectionStringBuilder(val) : new RelayConnectionStringBuilder());
                 }
-                catch (ArgumentException e)
+                catch (ArgumentException)
                 {
                     throw BridgeEventSource.Log.ArgumentOutOfRange(
                         nameof(ConnectionString),
-                        string.Format(Strings.MsgConfigInvalidConnectionStringValue, e.Message, val),
+                        Strings.MsgConfigInvalidConnectionStringValue,
                         this);
                 }
             }

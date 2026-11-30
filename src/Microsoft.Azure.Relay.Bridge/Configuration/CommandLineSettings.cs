@@ -65,8 +65,35 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
             CommandLineApplication<CommandLineSettings> app = new CommandLineApplication<CommandLineSettings>();
             app.ModelFactory = () => new CommandLineSettings();
             app.Conventions.UseDefaultConventions().SetAppNameFromEntryAssembly();
-            app.Parse(args);
+            try
+            {
+                app.Parse(args);
+            }
+            catch (CommandParsingException e) when (QuotesArgumentValue(e.Message, args))
+            {
+                // The parser quotes the offending value, and that value can be a key, a signature or a connection string.
+                throw new CommandParsingException(e.Command, "Unexpected or invalid command line value. The value is not shown.");
+            }
             callback(app.Model);
+        }
+
+        static bool QuotesArgumentValue(string message, string[] args)
+        {
+            foreach (var arg in args)
+            {
+                string value = arg;
+                if (arg.StartsWith("-"))
+                {
+                    // An option can carry its value inline as -k=value or -k:value.
+                    int separator = arg.IndexOfAny(new[] { '=', ':' });
+                    value = separator < 0 ? null : arg.Substring(separator + 1);
+                }
+                if (!string.IsNullOrEmpty(value) && message.Contains(value))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

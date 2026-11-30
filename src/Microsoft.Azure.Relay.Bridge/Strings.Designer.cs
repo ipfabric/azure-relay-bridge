@@ -70,7 +70,7 @@ namespace Microsoft.Azure.Relay.Bridge {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid -x/AzureRelayConnectionString value. {0}: {1}..
+        ///   Looks up a localized string similar to Invalid -x/AzureRelayConnectionString value. The value is not a valid Azure Relay connection string..
         /// </summary>
         internal static string MsgConfigInvalidAzureRelayConnectionStringValue {
             get {
@@ -88,7 +88,7 @@ namespace Microsoft.Azure.Relay.Bridge {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid -x/ConnectionString value. {0}: {1}..
+        ///   Looks up a localized string similar to Invalid -x/ConnectionString value. The value is not a valid Azure Relay connection string..
         /// </summary>
         internal static string MsgConfigInvalidConnectionStringValue {
             get {
