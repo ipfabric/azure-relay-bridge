@@ -237,7 +237,7 @@ The package install will put the tool into `/usr/share/azbridge`.
 
 You can also install the tool from respective platform *.tar.gz archive. For
 Linux, you need to [explicitly install Linux prerequisites for .NET
-8.0](https://docs.microsoft.com/en-us/dotnet/core/install/linux) for your
+10.0](https://docs.microsoft.com/en-us/dotnet/core/install/linux) for your
 respective distribution. For macOS, you need to [install prerequisites from this
 list](https://docs.microsoft.com/en-us/dotnet/core/install/macos).
 
@@ -245,17 +245,20 @@ list](https://docs.microsoft.com/en-us/dotnet/core/install/macos).
 
 The repo contains a complete build and verification structure for all platforms.
 
-The Windows version MUST be built on Windows because the installer can only be
-built on Windows. You will at least need the "Build Tools for Visual Studio
-2022", and ideally a local install of Visual Studio 2022 with desktop C#
-support.
+Install the .NET 10 SDK to build azbridge on any platform.
 
-All other versions are built with the .NET 8.0 SDK. The DEB and
-RPM packages are only created when building on a Unix (i.e. Linux or macOS) host.
+To create the Windows MSI, run the packaging script on Windows with the
+32-bit MSBuild from the Visual Studio Build Tools. The .NET SDK publishes the
+CLI first. WiX then packages that output. The packaging script uses
+`vswhere` to locate MSBuild. To select a specific installation, set
+`VS160COMNTOOLS` to its `Common7\Tools\` directory.
+
+To build the managed projects inside Visual Studio, use Visual Studio 2026
+or later. Build DEB and RPM packages on Linux or macOS.
 
 The ideal build environment is a Windows host with Docker for Windows installed.
 The `package-all.cmd` script will first build and package all Windows targets,
-and then launch a docker-based build with the official Microsoft .NET Core 8.0
+and then launch a docker-based build with the official Microsoft .NET 10
 SDK image for the remaining targets. The `package.sh` script will only build and
 package the Unix targets, the `package.cmd` script only Windows targets. The
 `build.cmd` and `build.sh` scripts only build the project without packaging.
@@ -264,29 +267,33 @@ All packaging output is placed into `./artifacts/build/*`
 
 ## Tests
 
-Running the Unit tests and the Integration tests both require an Azure Relay
-namespace to be available for use and configured. Before running any of the test
-scenarios, the environment variable `AZBRIDGE_TEST_CXNSTRING` must be set to the
-Relay namespace connection string (enclosed in quotes) on the build platform.
-The given Relay namespace must be preconfigured with hybrid connections named
-"a1.win", "a2.win", and "a3.win", and an HTTP connection named "http.win" for 
-the Windows tests, and with hybrid connections named "a1.linux", "a2.linux", and
-"a3.linux", and an HTTP connection named "http.linux" for the Linux tests, and 
-with hybrid connections named "a1.osx", "a2.osx", and "a3.osx", and an HTTP
-connection named "http.osx" for the macOS tests.
+The offline tests run without Azure. The live test, `BridgeTest.RunScenarios`,
+requires a dedicated Azure Relay namespace and a namespace-level SAS policy
+with Send and Listen rights. The test starts its own listeners on the CI runner.
 
-An [Azure Resource Manager
-template](https://docs.microsoft.com/en-us/azure/azure-resource-manager/resource-group-template-deploy-cli)
-to deploy a namespace with the definitions required for testing resides in
-`./src/tools/azure/test-resource-template.json`. The template expects the name
-of a new namespace and a region location as inputs.
+Deploy [the test resource template](src/tools/azure/test-resource-template.json)
+to a test resource group. Choose a new namespace name reserved for CI. The
+template creates four Hybrid Connections for each platform suffix (`win`,
+`linux`, and `osx`). The `a1`, `a2`, and `http` connections require client
+authorization. Only `a3` accepts anonymous senders, as required by the
+`TcpBridgeNoAuth` test. Listeners authenticate on all twelve connections.
 
-Once the template has been deployed using either Powershell or the Azure CLI,
-you can find the "sendListenConnectionString" value (starts with "Endpoint...")
-in the returned output. Copy and save that value for use in the
-`AZBRIDGE_TEST_CXNSTRING` environment variable.
+```sh
+az deployment group create --resource-group "$resource_group" \
+  --template-file src/tools/azure/test-resource-template.json \
+  --parameters relay_namespace="$test_namespace" location="$location"
+```
 
-The Unit tests can be run from the command line with `dotnet test`.
+In the test namespace, open **Shared access policies** and select
+`sendlisten`. Store its connection string in the repository's Actions secret
+`AZBRIDGE_TEST_CXNSTRING`. For a local run, set the environment variable of
+the same name. Keep the connection string out of deployment outputs and logs.
+CI always runs the offline tests. It also runs the live test when the secret
+is available.
+
+Run the tests with the runtime identifier for your host. For example, use
+`dotnet test -p:RuntimeIdentifier=linux-x64` on x64 Linux. The Windows and
+macOS CI jobs use `win-x64` and `osx-arm64`, respectively.
 
 For integration testing that installs and executes the emitted packages, run
 `verify-build.cmd` (Windows) or `verify-build.sh` (Linux). With Linux, the

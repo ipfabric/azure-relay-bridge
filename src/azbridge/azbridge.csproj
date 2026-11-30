@@ -85,12 +85,6 @@
 
 	<ItemGroup>
 		<PackageReference Include="McMaster.Extensions.CommandLineUtils"  />
-		<PackageReference Include="System.Console"  />
-		<PackageReference Include="System.IO"  />
-		<PackageReference Include="System.Memory"  />
-		<PackageReference Include="System.Net.Http"  />
-		<PackageReference Include="System.Net.NameResolution"  />
-		<PackageReference Include="System.Diagnostics.DiagnosticSource"  />
 		<PackageReference Include="Microsoft.Extensions.Logging"  />
 		<PackageReference Include="Microsoft.Extensions.Logging.Console"  />
 		<PackageReference Include="Serilog.Extensions.Logging.File"  />
@@ -143,35 +137,39 @@
 
 	<Target Name="GetTargetPath" Returns="@(WixGetTargetPath)">
 		<ItemGroup>
-			<WixGetTargetPath Include="$(MSBuildProjectDirectory)\$(OutputPath)\net8.0\$(AssemblyName).exe" />
+			<WixGetTargetPath Include="$(MSBuildProjectDirectory)\$(OutputPath)\$(TargetFramework)\$(AssemblyName).exe" />
 		</ItemGroup>
 	</Target>
 
 	<Target Name="PackageZip" DependsOnTargets="CreateZip" Condition="$(RuntimeIdentifier.EndsWith($(PlatformTarget))) AND $(RuntimeIdentifier.StartsWith('win'))">
 		<Copy SourceFiles="$(ZipPath)" DestinationFolder="$(BuildDir)/$(TargetFramework)" />
 	</Target>
-	<Target Name="PackageTarball" DependsOnTargets="CreateTarball" Condition="('$(TargetFramework)' == 'net8.0') AND $(UnixRuntimeIdentifiers.Contains($(RuntimeIdentifier)))">
+	<Target Name="PackageTarball" DependsOnTargets="CreateTarball" Condition="('$(TargetFramework)' == 'net10.0') AND $(UnixRuntimeIdentifiers.Contains($(RuntimeIdentifier)))">
 		<Copy SourceFiles="$(TarballPath)" DestinationFolder="$(BuildDir)/$(TargetFramework)" />
 	</Target>
-	<Target Name="PackageDebian" DependsOnTargets="CreateDeb" Condition="'$(OS)' == 'Unix' AND ('$(TargetFramework)' == 'net8.0') AND ($(RuntimeIdentifier.StartsWith('linux')))">
+	<Target Name="PackageDebian" DependsOnTargets="CreateDeb" Condition="'$(OS)' == 'Unix' AND ('$(TargetFramework)' == 'net10.0') AND ($(RuntimeIdentifier.StartsWith('linux')))">
 		<Copy SourceFiles="$(DebPath)" DestinationFolder="$(BuildDir)/$(TargetFramework)" />
 	</Target>
-	<Target Name="PackageRpm" DependsOnTargets="CreateRpm" Condition="'$(OS)' == 'Unix' AND ('$(TargetFramework)' == 'net8.0') AND ($(RuntimeIdentifier.StartsWith('linux')))">
+	<Target Name="PackageRpm" DependsOnTargets="CreateRpm" Condition="'$(OS)' == 'Unix' AND ('$(TargetFramework)' == 'net10.0') AND ($(RuntimeIdentifier.StartsWith('linux')))">
 		<Copy SourceFiles="$(RpmPath)" DestinationFolder="$(BuildDir)/$(TargetFramework)" />
 	</Target>
 	<Target Name="PackageWindows" DependsOnTargets="Publish" Condition="'$(OS)' == 'Windows_NT' AND $(RuntimeIdentifier.StartsWith('win')) AND $(RuntimeIdentifier.EndsWith($(PlatformTarget)))">
 		<PropertyGroup>
 			<MsiDir>$(PublishDir)../msi</MsiDir>
 			<_OutputName>azbridge_installer.$(PackageVersion).$(RuntimeIdentifier)</_OutputName>
-			<VS160COMNTOOLS Condition="'$(VS160COMNTOOLS)'==''">C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\</VS160COMNTOOLS>
+			<_VsWhere>$(MSBuildProgramFiles32)\Microsoft Visual Studio\Installer\vswhere.exe</_VsWhere>
+			<_WixMSBuild Condition="'$(VS160COMNTOOLS)' != ''">$(VS160COMNTOOLS)\..\..\MSBuild\Current\Bin\MSBuild.exe</_WixMSBuild>
 		</PropertyGroup>
+		<Exec Condition="!Exists('$(_WixMSBuild)') and Exists('$(_VsWhere)')" ConsoleToMSBuild="true"
+		      Command="&quot;$(_VsWhere)&quot; -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\Current\Bin\MSBuild.exe">
+			<Output TaskParameter="ConsoleOutput" PropertyName="_WixMSBuild" />
+		</Exec>
+		<Error Condition="!Exists('$(_WixMSBuild)')" Text="WiX requires 32-bit MSBuild. Install the Visual Studio Build Tools with the MSBuild component." />
 		<Exec WorkingDirectory="../azbridge-installer" Command="restore.cmd" />
-		<!-- MUST USE 32-bit for WiX -->
-		<Error Condition="'$(VS160COMNTOOLS)'==''" Text="VS160COMNTOOLS is not set. MSI installers MUST be built with msbuild.exe and not with dotnet msbuild" />
-		<Exec Command="&quot;$(VS160COMNTOOLS)..\..\MSBuild\Current\Bin\msbuild&quot; ../azbridge-installer/azbridge-installer.wixproj /t:Publish /p:TargetFramework=$(TargetFramework);RuntimeIdentifier=$(RuntimeIdentifier);BridgeProjectFile=$(MSBuildProjectFullPath);BridgePublishPath=$(MSBuildProjectDirectory)\$(PublishDir);OutputPath=$(MSBuildProjectDirectory)\$(MsiDir);OutputName=$(_OutputName);AlreadyPublished=true" />
+		<Exec Command="&quot;$(_WixMSBuild)&quot; ../azbridge-installer/azbridge-installer.wixproj /t:Publish /p:AlreadyPublished=true /p:TargetFramework=$(TargetFramework) /p:RuntimeIdentifier=$(RuntimeIdentifier) &quot;/p:BridgePublishPath=$(MSBuildProjectDirectory)\$(PublishDir).&quot; &quot;/p:OutputPath=$(MSBuildProjectDirectory)\$(MsiDir)&quot; &quot;/p:OutputName=$(_OutputName)&quot;" />
 		<Copy SourceFiles="$(MSBuildProjectDirectory)\$(MsiDir)\$(_OutputName).msi" DestinationFolder="$(BuildDir)/$(TargetFramework)" />
 	</Target>
-	<Target Name="PackageOSX" DependsOnTargets="Publish" Condition="'$(OS)' == 'Unix' AND ('$(TargetFramework)' == 'net8.0') AND ($(RuntimeIdentifier.StartsWith('osx')))">
+	<Target Name="PackageOSX" DependsOnTargets="Publish" Condition="'$(OS)' == 'Unix' AND ('$(TargetFramework)' == 'net10.0') AND ($(RuntimeIdentifier.StartsWith('osx')))">
 
 	</Target>
 	<Target Name="PublishPackages" DependsOnTargets="PackageDebian;PackageRpm;PackageWindows;PackageOSX;PackageZip;PackageTarball" Condition=" '$(RuntimeIdentifier)' != ''">
