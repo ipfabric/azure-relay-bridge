@@ -147,6 +147,8 @@ shall be used when forwarding requests to the target.
 - `host`: Host name or IP address to forward to.
 - `path` : Path prefix to append to the outgoing requests. The relay name 
    is stripped.
+   Requests whose path resolves outside the configured host, port and
+   path get 404 and are not forwarded.
 - `hostport`: TCP port number. (defaults to 443 for https and 80 for http)
 
 
