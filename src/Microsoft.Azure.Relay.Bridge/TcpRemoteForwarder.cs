@@ -40,10 +40,22 @@ namespace Microsoft.Azure.Relay.Bridge
             if ( http )
             {
                 this.httpClient = new HttpClient(CreateHttpHandler(targetServer, insecure));
-                this.httpClient.BaseAddress = new UriBuilder(portName, targetServer, targetPort, targetPath).Uri;
+                this.httpClient.BaseAddress = CreateBaseAddress(portName, targetServer, targetPort, targetPath);
                 this.httpClient.DefaultRequestHeaders.ExpectContinue = false;
                 this.relaySubpath = "/" + relayName;
             }
+        }
+
+        internal static Uri CreateBaseAddress(string scheme, string targetServer, int targetPort, string targetPath)
+        {
+            var baseAddress = new UriBuilder(scheme, targetServer, targetPort, targetPath);
+            // Relative paths resolve against the last '/', and the target check compares path prefixes,
+            // so the base path has to end with '/' to act as a directory.
+            if (!baseAddress.Path.EndsWith("/", StringComparison.Ordinal))
+            {
+                baseAddress.Path += "/";
+            }
+            return baseAddress.Uri;
         }
 
         internal static HttpClientHandler CreateHttpHandler(string targetServer, bool insecure)

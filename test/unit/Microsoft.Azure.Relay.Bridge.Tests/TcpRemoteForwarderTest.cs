@@ -243,6 +243,17 @@ namespace Microsoft.Azure.Relay.Bridge.Test
             Assert.Equal(useProxy, handler.UseProxy);
         }
 
+        [Theory]
+        [InlineData("/relay/x", "http://target:8080/api/x")]
+        [InlineData("/relay/apiother", "http://target:8080/api/apiother")]
+        [InlineData("/relay", "http://target:8080/api/")]
+        public void BasePathWithoutTrailingSlashIsADirectory(string pathAndQuery, string expected)
+        {
+            Uri baseUri = TcpRemoteForwarder.CreateBaseAddress("http", "target", 8080, "/api");
+            Assert.True(TcpRemoteForwarder.TryGetTargetUri(baseUri, "/relay", new Uri(RelayHost + pathAndQuery), out Uri target));
+            Assert.Equal(expected, target.AbsoluteUri);
+        }
+
         [Fact]
         public async Task ForwarderHandlerDoesNotShareCookiesBetweenRequests()
         {
