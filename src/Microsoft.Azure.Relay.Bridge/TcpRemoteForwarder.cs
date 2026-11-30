@@ -39,14 +39,14 @@ namespace Microsoft.Azure.Relay.Bridge
             
             if ( http )
             {
-                this.httpClient = new HttpClient(CreateHttpHandler(insecure));
+                this.httpClient = new HttpClient(CreateHttpHandler(targetServer, insecure));
                 this.httpClient.BaseAddress = new UriBuilder(portName, targetServer, targetPort, targetPath).Uri;
                 this.httpClient.DefaultRequestHeaders.ExpectContinue = false;
                 this.relaySubpath = "/" + relayName;
             }
         }
 
-        internal static HttpClientHandler CreateHttpHandler(bool insecure)
+        internal static HttpClientHandler CreateHttpHandler(string targetServer, bool insecure)
         {
             // One handler serves all callers, so a shared cookie store would carry cookies between them.
             // Cookie and Set-Cookie still pass through as ordinary headers.
@@ -54,6 +54,12 @@ namespace Microsoft.Azure.Relay.Bridge
             if ( insecure )
             {
                 httpHandler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+            }
+            // A proxy from the environment must not receive requests meant for this machine.
+            if ( string.Equals(targetServer, "localhost", StringComparison.OrdinalIgnoreCase) ||
+                 (IPAddress.TryParse(targetServer, out var address) && IPAddress.IsLoopback(address)) )
+            {
+                httpHandler.UseProxy = false;
             }
             return httpHandler;
         }

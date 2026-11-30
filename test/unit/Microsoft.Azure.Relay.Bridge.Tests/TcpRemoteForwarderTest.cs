@@ -171,7 +171,7 @@ namespace Microsoft.Azure.Relay.Bridge.Test
                     return received.ToString();
                 });
 
-                using var client = new HttpClient(TcpRemoteForwarder.CreateHttpHandler(false));
+                using var client = new HttpClient(TcpRemoteForwarder.CreateHttpHandler("127.0.0.1", false));
                 using var response = await client.SendAsync(request);
                 string received = await server;
                 return received.Substring(0, received.IndexOf("\r\n\r\n") + 2);
@@ -180,6 +180,24 @@ namespace Microsoft.Azure.Relay.Bridge.Test
             {
                 listener.Stop();
             }
+        }
+
+        [Theory]
+        [InlineData("localhost", false)]
+        [InlineData("LocalHost", false)]
+        [InlineData("127.0.0.1", false)]
+        [InlineData("127.1.2.3", false)]
+        [InlineData("::1", false)]
+        [InlineData("[::1]", false)]
+        [InlineData("localhost.example.com", true)]
+        [InlineData("localhostx", true)]
+        [InlineData("service.example.com", true)]
+        [InlineData("10.1.1.1", true)]
+        [InlineData("::2", true)]
+        public void ProxyIsSkippedOnlyForLoopbackTargets(string targetServer, bool useProxy)
+        {
+            using var handler = TcpRemoteForwarder.CreateHttpHandler(targetServer, false);
+            Assert.Equal(useProxy, handler.UseProxy);
         }
 
         [Fact]
@@ -206,7 +224,7 @@ namespace Microsoft.Azure.Relay.Bridge.Test
                 }
             });
 
-            using var client = new HttpClient(TcpRemoteForwarder.CreateHttpHandler(false));
+            using var client = new HttpClient(TcpRemoteForwarder.CreateHttpHandler("127.0.0.1", false));
             var firstResponse = await client.GetAsync(url);
             var secondRequest = new HttpRequestMessage(HttpMethod.Get, url);
             secondRequest.Headers.Add("Cookie", "caller=second");
