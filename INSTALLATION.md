@@ -249,9 +249,9 @@ Install the .NET 10 SDK to build azbridge on any platform.
 
 To create the Windows MSI, run the packaging script on Windows with the
 32-bit MSBuild from the Visual Studio Build Tools. The .NET SDK publishes the
-CLI first. WiX then packages that output. If the Build Tools are installed
-outside the default Visual Studio 2022 Enterprise path, set `VS160COMNTOOLS`
-to your installation's `Common7\Tools\` directory.
+CLI first. WiX then packages that output. The packaging script uses
+`vswhere` to locate MSBuild. To select a specific installation, set
+`VS160COMNTOOLS` to its `Common7\Tools\` directory.
 
 To build the managed projects inside Visual Studio, use Visual Studio 2026
 or later. Build DEB and RPM packages on Linux or macOS.
