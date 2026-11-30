@@ -74,6 +74,10 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
                 // The parser quotes the offending value, and that value can be a key, a signature or a connection string.
                 throw new CommandParsingException(e.Command, "Unexpected or invalid command line value. The value is not shown.");
             }
+            if (app.IsShowingInformation)
+            {
+                return 0;
+            }
             return callback(app.Model);
         }
 

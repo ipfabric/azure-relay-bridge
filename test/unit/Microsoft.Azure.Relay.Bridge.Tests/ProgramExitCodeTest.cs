@@ -26,6 +26,16 @@ namespace Microsoft.Azure.Relay.Bridge.Test
             Assert.Equal(3, RunMain("-f", missing));
         }
 
+        [Theory]
+        [InlineData("-h")]
+        [InlineData("--help")]
+        [InlineData("-?")]
+        public void HelpExitsWithZeroWithoutRunning(string option)
+        {
+            Assert.Equal(0, RunMain(option));
+            Assert.Equal(0, CommandLineSettings.Run(new[] { option }, (settings) => 7));
+        }
+
         [Fact]
         public void RunReturnsTheCallbackResult()
         {
