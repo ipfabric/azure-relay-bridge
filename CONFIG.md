@@ -271,6 +271,19 @@ automatic reconnection mechanism is triggered.
 
 Show help information.
 
+### Exit status
+
+azbridge exits with one of these codes:
+
+* **0** - help was shown, or the background service ended normally
+* **1** - invalid command line or configuration, or an error while starting
+* **2** - no -L or -T forwarder is configured
+* **3** - the config file given with -f does not exist, or no connection
+  string or endpoint is configured
+
+Stopping azbridge with Ctrl+C or a termination signal ends the process
+through that signal.
+
 ## Configuration File
 
 The configuration file is a YAML (or JSON) file that specifies options that apply
