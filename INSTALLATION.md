@@ -288,6 +288,8 @@ In the test namespace, open **Shared access policies** and select
 `sendlisten`. Store its connection string in the repository's Actions secret
 `AZBRIDGE_TEST_CXNSTRING`. For a local run, set the environment variable of
 the same name. Keep the connection string out of deployment outputs and logs.
+CI always runs the offline tests. It also runs the live test when the secret
+is available.
 
 Run the tests with the runtime identifier for your host. For example, use
 `dotnet test -p:RuntimeIdentifier=linux-x64` on x64 Linux. The Windows and

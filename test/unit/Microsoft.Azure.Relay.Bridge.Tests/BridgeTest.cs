@@ -113,6 +113,7 @@ namespace Microsoft.Azure.Relay.Bridge.Test
             this._output = testOutputHelper;
         }
 
+        [Trait("Category", "AzureRelay")]
         [Fact]
         public async Task RunScenarios()
         {
