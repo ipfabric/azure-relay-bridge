@@ -2,6 +2,7 @@ namespace Microsoft.Azure.Relay.Bridge.Test
 {
     using System;
     using System.Collections.Generic;
+    using System.Collections.Specialized;
     using System.Net;
     using System.Net.Http;
     using System.Net.Sockets;
@@ -141,6 +142,30 @@ namespace Microsoft.Azure.Relay.Bridge.Test
             Assert.Null(request.Content);
             Assert.False(request.Headers.NonValidated.Contains("Content-Language"));
             Assert.Equal(new[] { "value" }, request.Headers.GetValues("X-Custom"));
+        }
+
+        [Theory]
+        [InlineData("X-Custom", "a\r\n X-Injected: 1")]
+        [InlineData("X-Custom", "a\r\n\tX-Injected: 1")]
+        [InlineData("X-Custom", "a\r\nX-Injected: 1")]
+        [InlineData("X-Custom", "a\nX-Injected: 1")]
+        [InlineData("X-Custom", "a\rX-Injected: 1")]
+        [InlineData("X-Custom", "a\0X-Injected: 1")]
+        [InlineData("User-Agent", "a\r\nX-Injected: 1")]
+        [InlineData("Content-Type", "a\r\nX-Injected: 1")]
+        public void RequestHeaderValuesWithLineBreaksAreRefused(string headerName, string value)
+        {
+            var headers = new NameValueCollection { { headerName, value } };
+            var request = new HttpRequestMessage(HttpMethod.Post, "http://placeholder/")
+            {
+                Content = new ByteArrayContent(new byte[] { 1 }),
+            };
+
+            var e = Assert.Throws<InvalidOperationException>(() => TcpRemoteForwarder.CopyRequestHeaders(headers, request));
+
+            Assert.DoesNotContain("X-Injected", e.Message);
+            Assert.False(request.Headers.NonValidated.Contains(headerName));
+            Assert.False(request.Content.Headers.NonValidated.Contains(headerName));
         }
 
         static async Task<string> SendAndCaptureRequestHead(HttpRequestMessage request)

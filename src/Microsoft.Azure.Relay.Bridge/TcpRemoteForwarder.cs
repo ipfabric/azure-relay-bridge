@@ -226,6 +226,11 @@ namespace Microsoft.Azure.Relay.Bridge
                 }
 
                 string value = headers[headerName];
+                // Values are copied without validation, so CR, LF or NUL would reach the target's request head as written.
+                if (value != null && value.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0)
+                {
+                    throw new InvalidOperationException("Invalid request header value. The value is not shown.");
+                }
                 if (!requestMessage.Headers.TryAddWithoutValidation(headerName, value) && requestMessage.Content != null)
                 {
                     requestMessage.Content.Headers.TryAddWithoutValidation(headerName, value);
