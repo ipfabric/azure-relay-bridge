@@ -1,6 +1,11 @@
 namespace Microsoft.Azure.Relay.Bridge.Test
 {
     using System;
+    using System.Collections.Generic;
+    using System.Net;
+    using System.Net.Http;
+    using System.Net.Sockets;
+    using System.Threading.Tasks;
     using Xunit;
 
     public class TcpRemoteForwarderTest
@@ -47,6 +52,42 @@ namespace Microsoft.Azure.Relay.Bridge.Test
         {
             Assert.False(TcpRemoteForwarder.TryGetTargetUri(new Uri(baseUri), "/relay", new Uri(RelayHost + pathAndQuery), out Uri target));
             Assert.Null(target);
+        }
+
+        [Fact]
+        public async Task ForwarderHandlerDoesNotShareCookiesBetweenRequests()
+        {
+            var portProbe = new TcpListener(IPAddress.Loopback, 0);
+            portProbe.Start();
+            int port = ((IPEndPoint)portProbe.LocalEndpoint).Port;
+            portProbe.Stop();
+            string url = $"http://127.0.0.1:{port}/";
+
+            using var listener = new HttpListener();
+            listener.Prefixes.Add(url);
+            listener.Start();
+            var receivedCookies = new List<string>();
+            var server = Task.Run(async () =>
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    var context = await listener.GetContextAsync();
+                    receivedCookies.Add(context.Request.Headers["Cookie"]);
+                    context.Response.Headers.Add("Set-Cookie", "session=first");
+                    context.Response.Close();
+                }
+            });
+
+            using var client = new HttpClient(TcpRemoteForwarder.CreateHttpHandler(false));
+            var firstResponse = await client.GetAsync(url);
+            var secondRequest = new HttpRequestMessage(HttpMethod.Get, url);
+            secondRequest.Headers.Add("Cookie", "caller=second");
+            await client.SendAsync(secondRequest);
+            await server;
+
+            Assert.Contains("session=first", firstResponse.Headers.GetValues("Set-Cookie"));
+            Assert.Null(receivedCookies[0]);
+            Assert.Equal("caller=second", receivedCookies[1]);
         }
     }
 }

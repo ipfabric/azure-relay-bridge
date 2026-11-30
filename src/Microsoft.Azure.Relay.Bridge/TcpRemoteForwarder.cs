@@ -38,16 +38,23 @@ namespace Microsoft.Azure.Relay.Bridge
             
             if ( http )
             {
-                var httpHandler = new HttpClientHandler();
-                if ( insecure )
-                {
-                    httpHandler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
-                }
-                this.httpClient = new HttpClient(httpHandler);
+                this.httpClient = new HttpClient(CreateHttpHandler(insecure));
                 this.httpClient.BaseAddress = new UriBuilder(portName, targetServer, targetPort, targetPath).Uri;
                 this.httpClient.DefaultRequestHeaders.ExpectContinue = false;
                 this.relaySubpath = "/" + relayName;
             }
+        }
+
+        internal static HttpClientHandler CreateHttpHandler(bool insecure)
+        {
+            // One handler serves all callers, so a shared cookie store would carry cookies between them.
+            // Cookie and Set-Cookie still pass through as ordinary headers.
+            var httpHandler = new HttpClientHandler { UseCookies = false };
+            if ( insecure )
+            {
+                httpHandler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+            }
+            return httpHandler;
         }
 
         public string PortName { get; }
