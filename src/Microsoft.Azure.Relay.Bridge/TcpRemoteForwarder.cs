@@ -145,6 +145,8 @@ namespace Microsoft.Azure.Relay.Bridge
         internal static bool TryGetTargetUri(Uri baseUri, string relaySubpath, Uri requestUrl, out Uri target)
         {
             target = null;
+            // A relay name may end with '/', and the boundary check below adds its own.
+            relaySubpath = relaySubpath.TrimEnd('/');
             string path = requestUrl.GetComponents(UriComponents.PathAndQuery, UriFormat.Unescaped);
             if (!path.StartsWith(relaySubpath, StringComparison.OrdinalIgnoreCase) ||
                 (path.Length > relaySubpath.Length && path[relaySubpath.Length] != '/' && path[relaySubpath.Length] != '?'))
