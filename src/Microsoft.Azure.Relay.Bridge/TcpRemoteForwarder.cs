@@ -5,6 +5,7 @@ namespace Microsoft.Azure.Relay.Bridge
 {
     using System;
     using System.Collections.Generic;
+    using System.Collections.Specialized;
     using System.Diagnostics;
     using System.Globalization;
     using System.Linq;
@@ -127,7 +128,9 @@ namespace Microsoft.Azure.Relay.Bridge
             }
             catch (Exception e)
             {
-                Console.WriteLine($"Error: {e.GetType().Name}: {e.Message}");
+                // The message can quote a request header value.
+                Console.WriteLine($"Error: {e.GetType().Name}");
+                BridgeEventSource.Log.HandledExceptionAsWarning(handleRequestActivity, e);
                 SendErrorResponse(e, ctx);
             }
             finally
@@ -197,36 +200,31 @@ namespace Microsoft.Azure.Relay.Bridge
             if (context.Request.HasEntityBody)
             {
                 requestMessage.Content = new StreamContent(context.Request.InputStream);
-                string contentType = context.Request.Headers[HttpRequestHeader.ContentType];
-                if (!string.IsNullOrEmpty(contentType))
-                {
-                    if (MediaTypeHeaderValue.TryParse(contentType, out var mediaTypeHeaderValue))
-                    {
-                        requestMessage.Content.Headers.ContentType = mediaTypeHeaderValue;
-                    }
-                    else
-                    {
-                        throw new InvalidOperationException($"Invalid Content-Type header value: {contentType}");
-                    }
-                }
             }
 
             requestMessage.RequestUri = targetUri;
             requestMessage.Method = new HttpMethod(context.Request.HttpMethod);
+            CopyRequestHeaders(context.Request.Headers, requestMessage);
 
-            foreach (var headerName in context.Request.Headers.AllKeys)
+            return requestMessage;
+        }
+
+        internal static void CopyRequestHeaders(NameValueCollection headers, HttpRequestMessage requestMessage)
+        {
+            foreach (var headerName in headers.AllKeys)
             {
-                if (string.Equals(headerName, "Host", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(headerName, "Content-Type", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(headerName, "Host", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Don't flow these headers here
+                    // Don't flow this header here
                     continue;
                 }
 
-                requestMessage.Headers.Add(headerName, context.Request.Headers[headerName]);
+                string value = headers[headerName];
+                if (!requestMessage.Headers.TryAddWithoutValidation(headerName, value) && requestMessage.Content != null)
+                {
+                    requestMessage.Content.Headers.TryAddWithoutValidation(headerName, value);
+                }
             }
-
-            return requestMessage;
         }
 
         async Task SendResponseAsync(RelayedHttpListenerContext context, HttpResponseMessage responseMessage)

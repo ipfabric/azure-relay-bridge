@@ -5,6 +5,7 @@ namespace Microsoft.Azure.Relay.Bridge.Test
     using System.Net;
     using System.Net.Http;
     using System.Net.Sockets;
+    using System.Text;
     using System.Threading.Tasks;
     using Xunit;
 
@@ -99,6 +100,86 @@ namespace Microsoft.Azure.Relay.Bridge.Test
                 response.Headers.Add("Connection", connection);
             }
             Assert.Equal(expected, TcpRemoteForwarder.IsHopByHopHeader(headerName, response.Headers));
+        }
+
+        [Fact]
+        public async Task RequestHeadersReachTheTargetVerbatim()
+        {
+            var headers = new WebHeaderCollection
+            {
+                { "Host", "relay.example" },
+                { "Content-Type", "not a media type" },
+                { "Content-Encoding", "gzip" },
+                { "Content-Language", "de" },
+                { "If-Modified-Since", "not a date" },
+                { "X-Custom", "value" },
+            };
+            var request = new HttpRequestMessage(HttpMethod.Post, "http://placeholder/")
+            {
+                Content = new ByteArrayContent(new byte[] { 1, 2, 3 }),
+            };
+
+            TcpRemoteForwarder.CopyRequestHeaders(headers, request);
+            string head = await SendAndCaptureRequestHead(request);
+
+            Assert.Contains("\r\nContent-Type: not a media type\r\n", head);
+            Assert.Contains("\r\nContent-Encoding: gzip\r\n", head);
+            Assert.Contains("\r\nContent-Language: de\r\n", head);
+            Assert.Contains("\r\nIf-Modified-Since: not a date\r\n", head);
+            Assert.Contains("\r\nX-Custom: value\r\n", head);
+            Assert.DoesNotContain("relay.example", head);
+        }
+
+        [Fact]
+        public void ContentHeadersWithoutBodyAreDropped()
+        {
+            var headers = new WebHeaderCollection { { "Content-Language", "de" }, { "X-Custom", "value" } };
+            var request = new HttpRequestMessage(HttpMethod.Get, "http://placeholder/");
+
+            TcpRemoteForwarder.CopyRequestHeaders(headers, request);
+
+            Assert.Null(request.Content);
+            Assert.False(request.Headers.NonValidated.Contains("Content-Language"));
+            Assert.Equal(new[] { "value" }, request.Headers.GetValues("X-Custom"));
+        }
+
+        static async Task<string> SendAndCaptureRequestHead(HttpRequestMessage request)
+        {
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            try
+            {
+                int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+                request.RequestUri = new Uri($"http://127.0.0.1:{port}/");
+                var server = Task.Run(async () =>
+                {
+                    using var socket = await listener.AcceptTcpClientAsync();
+                    var stream = socket.GetStream();
+                    var received = new StringBuilder();
+                    var buffer = new byte[4096];
+                    while (!received.ToString().Contains("\r\n\r\n"))
+                    {
+                        int read = await stream.ReadAsync(buffer, 0, buffer.Length);
+                        if (read == 0)
+                        {
+                            break;
+                        }
+                        received.Append(Encoding.ASCII.GetString(buffer, 0, read));
+                    }
+                    byte[] response = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    await stream.WriteAsync(response, 0, response.Length);
+                    return received.ToString();
+                });
+
+                using var client = new HttpClient(TcpRemoteForwarder.CreateHttpHandler(false));
+                using var response = await client.SendAsync(request);
+                string received = await server;
+                return received.Substring(0, received.IndexOf("\r\n\r\n") + 2);
+            }
+            finally
+            {
+                listener.Stop();
+            }
         }
 
         [Fact]
