@@ -162,7 +162,8 @@ namespace Microsoft.Azure.Relay.Bridge
             if (HasDotSegment(queryStart < 0 ? relativePath : relativePath.Substring(0, queryStart)) ||
                 !Uri.TryCreate(baseUri, relativePath, out Uri candidate) ||
                 !string.Equals(candidate.Scheme, baseUri.Scheme, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(candidate.Host, baseUri.Host, StringComparison.OrdinalIgnoreCase) ||
+                // IdnHost keeps the IPv6 zone id, which Host drops.
+                !string.Equals(candidate.IdnHost, baseUri.IdnHost, StringComparison.OrdinalIgnoreCase) ||
                 candidate.Port != baseUri.Port ||
                 candidate.UserInfo.Length != 0 ||
                 !candidate.AbsolutePath.StartsWith(baseUri.AbsolutePath, StringComparison.Ordinal))

@@ -48,10 +48,23 @@ namespace Microsoft.Azure.Relay.Bridge.Test
         [InlineData("http://target:8080/api/v1/", "/relay/%2e%2e/%2e%2e/x")]
         [InlineData("http://target:8080/", "/relayX/a")]
         [InlineData("http://target:8080/", "/other/a")]
+        [InlineData("http://[fe80::1%eth0]:8080/", "/relay/http://[fe80::1%25eth1]:8080/x")]
+        [InlineData("http://[::1]:8080/", "/relay/http://[::1%25eth0]:8080/x")]
         public void TargetOutsideConfiguredBaseIsRejected(string baseUri, string pathAndQuery)
         {
             Assert.False(TcpRemoteForwarder.TryGetTargetUri(new Uri(baseUri), "/relay", new Uri(RelayHost + pathAndQuery), out Uri target));
             Assert.Null(target);
+        }
+
+        [Theory]
+        [InlineData("/relay/x")]
+        [InlineData("/relay/http://[fe80::1%25eth0]:8080/x")]
+        public void ScopedTargetKeepsItsZone(string pathAndQuery)
+        {
+            var baseUri = new Uri("http://[fe80::1%eth0]:8080/");
+            Assert.True(TcpRemoteForwarder.TryGetTargetUri(baseUri, "/relay", new Uri(RelayHost + pathAndQuery), out Uri target));
+            Assert.Equal("fe80::1%eth0", target.IdnHost);
+            Assert.Equal("/x", target.AbsolutePath);
         }
 
         [Fact]
