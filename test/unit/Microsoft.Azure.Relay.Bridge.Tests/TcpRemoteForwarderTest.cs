@@ -168,6 +168,24 @@ namespace Microsoft.Azure.Relay.Bridge.Test
             Assert.False(request.Content.Headers.NonValidated.Contains(headerName));
         }
 
+        [Fact]
+        public void ForwardedResponseHeadersLeaveOutHopByHopHeaders()
+        {
+            var response = new HttpResponseMessage { Content = new ByteArrayContent(new byte[0]) };
+            response.Headers.Add("Connection", "close, X-Hop, Content-Language");
+            response.Headers.Add("Keep-Alive", "timeout=5");
+            response.Headers.TryAddWithoutValidation("X-Hop", "1");
+            response.Headers.Add("Location", "/next");
+            response.Content.Headers.Add("Content-Language", "de");
+            response.Content.Headers.Add("Content-Type", "text/plain");
+
+            var forwarded = new List<KeyValuePair<string, string>>(TcpRemoteForwarder.ForwardedResponseHeaders(response));
+
+            Assert.Contains(new KeyValuePair<string, string>("Location", "/next"), forwarded);
+            Assert.Contains(new KeyValuePair<string, string>("Content-Type", "text/plain"), forwarded);
+            Assert.DoesNotContain(forwarded, h => h.Key == "Connection" || h.Key == "Keep-Alive" || h.Key == "X-Hop" || h.Key == "Content-Language");
+        }
+
         static async Task<string> SendAndCaptureRequestHead(HttpRequestMessage request)
         {
             var listener = new TcpListener(IPAddress.Loopback, 0);

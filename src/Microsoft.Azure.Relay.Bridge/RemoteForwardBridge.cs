@@ -80,39 +80,45 @@ namespace Microsoft.Azure.Relay.Bridge
                 throw new InvalidOperationException();
             }
 
+            this.listener = CreateListener();
+            await listener.OpenAsync(shuttingDown.Token).ConfigureAwait(false);
+            this.IsOpen = true;
+
+            AcceptLoopAsync().Fork(this);
+        }
+
+        internal HybridConnectionListener CreateListener()
+        {
+            HybridConnectionListener listener;
             if (connectionString.SharedAccessKeyName == null && connectionString.SharedAccessSignature == null)
             {
-                this.listener = new HybridConnectionListener(new Uri(connectionString.Endpoint, connectionString.EntityPath), Host.DefaultAzureCredentialTokenProvider);
+                listener = new HybridConnectionListener(new Uri(connectionString.Endpoint, connectionString.EntityPath), Host.DefaultAzureCredentialTokenProvider);
             }
             else
             {
-                this.listener = new HybridConnectionListener(connectionString.ToString());
+                listener = new HybridConnectionListener(connectionString.ToString());
             }
-            this.listener.KeepAliveInterval = TimeSpan.FromSeconds(config.KeepAliveInterval);
-            this.listener.Online += (s, e) => { Online?.Invoke(this, e); };
-            this.listener.Offline += (s, e) => { Offline?.Invoke(this, e); };
-            this.listener.Connecting += (s, e) => { Connecting?.Invoke(this, e); };
+            listener.KeepAliveInterval = TimeSpan.FromSeconds(config.KeepAliveInterval);
+            listener.Online += (s, e) => { Online?.Invoke(this, e); };
+            listener.Offline += (s, e) => { Offline?.Invoke(this, e); };
+            listener.Connecting += (s, e) => { Connecting?.Invoke(this, e); };
             if (this.refuseStreamConnections)
             {
                 // Only stream connections pass through the accept handler. HTTP requests,
                 // including those the service delivers over a rendezvous, go to the request handler.
-                this.listener.AcceptHandler = (ctx) => Task.FromResult(false);
+                listener.AcceptHandler = (ctx) => Task.FromResult(false);
             }
 
             // if there are any request forwarders (http)
             var rrfs = (from rf in remoteForwarders.Values where rf is IRemoteRequestForwarder select rf as IRemoteRequestForwarder).ToList();
             if ( rrfs.Count() > 0)
             {
-                this.listener.RequestHandler = (ctx) =>
+                listener.RequestHandler = (ctx) =>
                 {
                     rrfs[rnd.Next(rrfs.Count() - 1)].HandleRequest(ctx);
                 };
             }
-
-            await listener.OpenAsync(shuttingDown.Token).ConfigureAwait(false);
-            this.IsOpen = true;
-
-            AcceptLoopAsync().Fork(this);
+            return listener;
         }
 
         async Task AcceptLoopAsync()

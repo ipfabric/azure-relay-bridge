@@ -242,28 +242,20 @@ namespace Microsoft.Azure.Relay.Bridge
         {
             context.Response.StatusCode = responseMessage.StatusCode;
             context.Response.StatusDescription = responseMessage.ReasonPhrase;
-            foreach (KeyValuePair<string, IEnumerable<string>> header in responseMessage.Headers)
+            foreach (KeyValuePair<string, string> header in ForwardedResponseHeaders(responseMessage))
             {
-                if (IsHopByHopHeader(header.Key, responseMessage.Headers))
-                {
-                    continue;
-                }
-
-                context.Response.Headers.Add(header.Key, string.Join(",", header.Value));
-            }
-
-            foreach (KeyValuePair<string, IEnumerable<string>> header in responseMessage.Content.Headers)
-            {
-                if (IsHopByHopHeader(header.Key, responseMessage.Headers))
-                {
-                    continue;
-                }
-
-                context.Response.Headers.Add(header.Key, string.Join(",", header.Value));
+                context.Response.Headers.Add(header.Key, header.Value);
             }
 
             var responseStream = await responseMessage.Content.ReadAsStreamAsync();
             await responseStream.CopyToAsync(context.Response.OutputStream);
+        }
+
+        internal static IEnumerable<KeyValuePair<string, string>> ForwardedResponseHeaders(HttpResponseMessage responseMessage)
+        {
+            return from header in responseMessage.Headers.Concat(responseMessage.Content.Headers)
+                   where !IsHopByHopHeader(header.Key, responseMessage.Headers)
+                   select new KeyValuePair<string, string>(header.Key, string.Join(",", header.Value));
         }
 
         static readonly string[] HopByHopHeaders = { "Connection", "Keep-Alive", "Proxy-Connection", "TE", "Trailer", "Transfer-Encoding", "Upgrade" };
