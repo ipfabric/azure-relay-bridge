@@ -22,19 +22,21 @@ namespace azbridge
     {
         static ILogger logger = null;
 
-        static void Main(string[] args)
+        static int Main(string[] args)
         {
             try
             { 
-                CommandLineSettings.Run(args, (c) => Run(c, args));
+                return CommandLineSettings.Run(args, (c) => Run(c, args));
             }
             catch(CommandParsingException exception)
             {
                 Console.WriteLine(exception.Message);
+                return 1;
             }
             catch (ConfigException exception)
             {
                 Console.WriteLine($"{exception.FileName}: {exception.Message}");
+                return 1;
             }
         }
 
@@ -162,10 +164,12 @@ namespace azbridge
             catch (FileNotFoundException e)
             {
                 Console.WriteLine("Configuration file not found:" + e.Message);
+                return 1;
             }
             catch (Exception e)
             {
                 Console.WriteLine(e.Message);
+                return 1;
             }
             return 0;
         }

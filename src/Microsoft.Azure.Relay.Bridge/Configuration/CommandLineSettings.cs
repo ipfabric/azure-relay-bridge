@@ -60,7 +60,7 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
         public bool? Verbose { get; set; }
 
 
-        public static void Run(string[] args, Func<CommandLineSettings, int> callback)
+        public static int Run(string[] args, Func<CommandLineSettings, int> callback)
         {
             CommandLineApplication<CommandLineSettings> app = new CommandLineApplication<CommandLineSettings>();
             app.ModelFactory = () => new CommandLineSettings();
@@ -74,7 +74,7 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
                 // The parser quotes the offending value, and that value can be a key, a signature or a connection string.
                 throw new CommandParsingException(e.Command, "Unexpected or invalid command line value. The value is not shown.");
             }
-            callback(app.Model);
+            return callback(app.Model);
         }
 
         static bool QuotesArgumentValue(string message, string[] args)
