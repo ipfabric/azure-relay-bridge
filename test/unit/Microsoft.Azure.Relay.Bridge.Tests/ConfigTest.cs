@@ -861,5 +861,65 @@ namespace Microsoft.Azure.Relay.Bridge.Test
             }
         }
 
+        [Fact]
+        public void HttpRequestsOnlyIsReadPerRemoteForward()
+        {
+            string configFileName = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(configFileName,
+                    "RemoteForward : \n" +
+                    "  - RelayName : web\n" +
+                    "    Host : localhost\n" +
+                    "    HostPort : 8080\n" +
+                    "    Http : true\n" +
+                    "    HttpRequestsOnly : true\n" +
+                    "  - RelayName : plain\n" +
+                    "    Host : localhost\n" +
+                    "    HostPort : 8081\n" +
+                    "    Http : true\n");
+
+                Config config = null;
+                CommandLineSettings.Run(new[] { "-f", configFileName, "-H", "cli:http/localhost:8082" },
+                    (settings) =>
+                    {
+                        config = Config.LoadConfig(settings);
+                        return 0;
+                    });
+
+                Assert.Equal(new[] { "web", "plain", "cli" }, config.RemoteForward.ConvertAll(rf => rf.RelayName));
+                Assert.True(config.RemoteForward[0].HttpRequestsOnly);
+                Assert.True(config.RemoteForward[0].RefusesStreamConnections);
+                Assert.False(config.RemoteForward[1].HttpRequestsOnly);
+                Assert.False(config.RemoteForward[1].RefusesStreamConnections);
+                Assert.False(config.RemoteForward[2].HttpRequestsOnly);
+                Assert.False(config.RemoteForward[2].RefusesStreamConnections);
+
+                config.SaveConfigFile(configFileName, false);
+                config = Config.LoadConfigFile(configFileName);
+                Assert.True(config.RemoteForward[0].HttpRequestsOnly);
+                Assert.False(config.RemoteForward[1].HttpRequestsOnly);
+            }
+            finally
+            {
+                File.Delete(configFileName);
+            }
+        }
+
+        [Fact]
+        public void HttpRequestsOnlyRefusesStreamsOnlyWhenAllBindingsAreHttp()
+        {
+            var remoteForward = new RemoteForward { RelayName = "mixed", HttpRequestsOnly = true };
+            remoteForward.Bindings.Add(new RemoteForwardBinding { Host = "localhost", HostPort = 8080, Http = true });
+            remoteForward.Bindings.Add(new RemoteForwardBinding { Host = "localhost", HostPort = 22 });
+            Assert.False(remoteForward.RefusesStreamConnections);
+
+            remoteForward.Bindings.RemoveAt(1);
+            Assert.True(remoteForward.RefusesStreamConnections);
+
+            remoteForward.HttpRequestsOnly = false;
+            Assert.False(remoteForward.RefusesStreamConnections);
+        }
+
     }
 }

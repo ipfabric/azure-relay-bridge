@@ -199,6 +199,9 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
             }
         }
     
+        public bool HttpRequestsOnly { get; set; }
+
+        internal bool RefusesStreamConnections => HttpRequestsOnly && bindings.Count > 0 && bindings.TrueForAll(b => b.Http);
 
         public List<RemoteForwardBinding> Bindings
         {

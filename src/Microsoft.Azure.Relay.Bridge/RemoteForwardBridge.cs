@@ -20,6 +20,7 @@ namespace Microsoft.Azure.Relay.Bridge
         readonly RelayConnectionStringBuilder connectionString;
 
         readonly IDictionary<string, IRemoteForwarder> remoteForwarders;
+        readonly bool refuseStreamConnections;
 
         static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(10);
         HybridConnectionListener listener;
@@ -27,11 +28,12 @@ namespace Microsoft.Azure.Relay.Bridge
         readonly EventTraceActivity activity = BridgeEventSource.NewActivity("RemoteForwardBridge");
         static Random rnd = new Random();
 
-        internal RemoteForwardBridge(Config config, RelayConnectionStringBuilder connectionString, IDictionary<string,IRemoteForwarder> remoteForwarders)
+        internal RemoteForwardBridge(Config config, RelayConnectionStringBuilder connectionString, IDictionary<string,IRemoteForwarder> remoteForwarders, bool refuseStreamConnections)
         {
             this.config = config;
             this.connectionString = connectionString;
             this.remoteForwarders = remoteForwarders;
+            this.refuseStreamConnections = refuseStreamConnections;
         }
 
         public event EventHandler Connecting;
@@ -90,6 +92,12 @@ namespace Microsoft.Azure.Relay.Bridge
             this.listener.Online += (s, e) => { Online?.Invoke(this, e); };
             this.listener.Offline += (s, e) => { Offline?.Invoke(this, e); };
             this.listener.Connecting += (s, e) => { Connecting?.Invoke(this, e); };
+            if (this.refuseStreamConnections)
+            {
+                // Only stream connections pass through the accept handler. HTTP requests,
+                // including those the service delivers over a rendezvous, go to the request handler.
+                this.listener.AcceptHandler = (ctx) => Task.FromResult(false);
+            }
 
             // if there are any request forwarders (http)
             var rrfs = (from rf in remoteForwarders.Values where rf is IRemoteRequestForwarder select rf as IRemoteRequestForwarder).ToList();

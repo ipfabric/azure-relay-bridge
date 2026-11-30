@@ -138,7 +138,7 @@ namespace Microsoft.Azure.Relay.Bridge
                         }
                     }
 
-                    remoteForwardBridge = new RemoteForwardBridge(config, rcbs, remoteForwarders);
+                    remoteForwardBridge = new RemoteForwardBridge(config, rcbs, remoteForwarders, remoteForward.RefusesStreamConnections);
                     remoteForwardBridge.Online += (s, e) =>
                                 {
                                     NotifyOnline(hybridConnectionUri, remoteForward);

@@ -424,6 +424,11 @@ and multiple entries are permitted.
 
 * **RelayName** - name of the Azure Relay name to bind to
 * **ConnectionString** - Azure Relay connection string to use for this forwarder
+* **HttpRequestsOnly** - when `true` and all bindings of the entry are HTTP
+  bindings (as with -H), the listener refuses stream connections from
+  local forwarders (-L) and handles only HTTP requests. Defaults to `false`,
+  which also accepts stream connections and forwards them as TCP to the
+  target. The setting has no effect on an entry with a non-HTTP binding.
 
 For a single port binding on the Relay name, the following properties can be 
 used on the same entry. For multiple bindings they can be used to form a list.
