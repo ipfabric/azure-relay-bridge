@@ -245,17 +245,20 @@ list](https://docs.microsoft.com/en-us/dotnet/core/install/macos).
 
 The repo contains a complete build and verification structure for all platforms.
 
-The Windows version MUST be built on Windows because the installer can only be
-built on Windows. You will at least need the "Build Tools for Visual Studio
-2022", and ideally a local install of Visual Studio 2022 with desktop C#
-support.
+Install the .NET 10 SDK to build azbridge on any platform.
 
-All other versions are built with the .NET 10.0 SDK. The DEB and
-RPM packages are only created when building on a Unix (i.e. Linux or macOS) host.
+To create the Windows MSI, run the packaging script on Windows with the
+32-bit MSBuild from the Visual Studio Build Tools. The .NET SDK publishes the
+CLI first. WiX then packages that output. If the Build Tools are installed
+outside the default Visual Studio 2022 Enterprise path, set `VS160COMNTOOLS`
+to your installation's `Common7\Tools\` directory.
+
+To build the managed projects inside Visual Studio, use Visual Studio 2026
+or later. Build DEB and RPM packages on Linux or macOS.
 
 The ideal build environment is a Windows host with Docker for Windows installed.
 The `package-all.cmd` script will first build and package all Windows targets,
-and then launch a docker-based build with the official Microsoft .NET Core 10.0
+and then launch a docker-based build with the official Microsoft .NET 10
 SDK image for the remaining targets. The `package.sh` script will only build and
 package the Unix targets, the `package.cmd` script only Windows targets. The
 `build.cmd` and `build.sh` scripts only build the project without packaging.

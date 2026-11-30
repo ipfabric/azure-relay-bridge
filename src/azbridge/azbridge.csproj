@@ -137,7 +137,7 @@
 
 	<Target Name="GetTargetPath" Returns="@(WixGetTargetPath)">
 		<ItemGroup>
-			<WixGetTargetPath Include="$(MSBuildProjectDirectory)\$(OutputPath)\net10.0\$(AssemblyName).exe" />
+			<WixGetTargetPath Include="$(MSBuildProjectDirectory)\$(OutputPath)\$(TargetFramework)\$(AssemblyName).exe" />
 		</ItemGroup>
 	</Target>
 

@@ -55,7 +55,8 @@
       <Name>WixNetFxExtension</Name>
     </WixExtension>
   </ItemGroup>
-  <ItemGroup>
+  <!-- Command-line builds harvest the CLI published by the .NET SDK. -->
+  <ItemGroup Condition="'$(BuildingInsideVisualStudio)' == 'true' and '$(AlreadyPublished)' != 'true'">
     <ProjectReference Include="..\azbridge\azbridge.csproj">
       <Name>azbridge</Name>
       <Project>{ac769774-b065-41e8-b0ab-d15ed6b8d6a8}</Project>
@@ -85,7 +86,7 @@
     <Error Text="The WiX Toolset v3.14 (or newer) build tools must be installed to build this project. To download the WiX Toolset, see http://wixtoolset.org/releases/" />
   </Target>
   <Target Name="BeforeBuild">
-     <Exec Command="dotnet publish $(BridgeProjectFile) -c $(Configuration) -f $(TargetFramework) -r $(RuntimeIdentifier)" 
+     <Exec Command="dotnet publish &quot;$(BridgeProjectFile)&quot; -c $(Configuration) -f $(TargetFramework) -r $(RuntimeIdentifier) -o &quot;$(BridgePublishPath)&quot;"
            Condition="'$(AlreadyPublished)'=='false'"/> 
     <!--<MSBuild Projects="..\azbridge\azbridge.csproj" Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework);RuntimeIdentifier=$(RuntimeIdentifier)" Targets="Publish" />-->
     <PropertyGroup>
