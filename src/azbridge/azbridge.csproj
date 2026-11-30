@@ -166,7 +166,7 @@
 		</Exec>
 		<Error Condition="!Exists('$(_WixMSBuild)')" Text="WiX requires 32-bit MSBuild. Install the Visual Studio Build Tools with the MSBuild component." />
 		<Exec WorkingDirectory="../azbridge-installer" Command="restore.cmd" />
-		<Exec Command="&quot;$(_WixMSBuild)&quot; ../azbridge-installer/azbridge-installer.wixproj /t:Publish /p:&quot;TargetFramework=$(TargetFramework);RuntimeIdentifier=$(RuntimeIdentifier);BridgeProjectFile=$(MSBuildProjectFullPath);BridgePublishPath=$(MSBuildProjectDirectory)\$(PublishDir);OutputPath=$(MSBuildProjectDirectory)\$(MsiDir);OutputName=$(_OutputName);AlreadyPublished=true&quot;" />
+		<Exec Command="&quot;$(_WixMSBuild)&quot; ../azbridge-installer/azbridge-installer.wixproj /t:Publish /p:AlreadyPublished=true /p:TargetFramework=$(TargetFramework) /p:RuntimeIdentifier=$(RuntimeIdentifier) &quot;/p:BridgePublishPath=$(MSBuildProjectDirectory)\$(PublishDir).&quot; &quot;/p:OutputPath=$(MSBuildProjectDirectory)\$(MsiDir)&quot; &quot;/p:OutputName=$(_OutputName)&quot;" />
 		<Copy SourceFiles="$(MSBuildProjectDirectory)\$(MsiDir)\$(_OutputName).msi" DestinationFolder="$(BuildDir)/$(TargetFramework)" />
 	</Target>
 	<Target Name="PackageOSX" DependsOnTargets="Publish" Condition="'$(OS)' == 'Unix' AND ('$(TargetFramework)' == 'net10.0') AND ($(RuntimeIdentifier.StartsWith('osx')))">
