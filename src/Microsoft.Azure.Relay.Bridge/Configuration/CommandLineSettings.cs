@@ -82,11 +82,17 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
             foreach (var arg in args)
             {
                 string value = arg;
-                if (arg.StartsWith("-"))
+                if (arg.StartsWith("--"))
                 {
-                    // An option can carry its value inline as -k=value or -k:value.
+                    // A long option can carry its value inline as --name=value or --name:value.
                     int separator = arg.IndexOfAny(new[] { '=', ':' });
                     value = separator < 0 ? null : arg.Substring(separator + 1);
+                }
+                else if (arg.StartsWith("-"))
+                {
+                    // A short option can carry its value inline as -k=value or -k:value. A value typed
+                    // without a space, as in -kvalue, turns the whole token into an unrecognized option.
+                    value = arg.Substring(Math.Min(2, arg.Length)).TrimStart('=', ':');
                 }
                 if (!string.IsNullOrEmpty(value) && message.Contains(value))
                 {

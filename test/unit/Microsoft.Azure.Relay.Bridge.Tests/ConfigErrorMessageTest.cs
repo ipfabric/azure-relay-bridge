@@ -60,6 +60,11 @@ namespace Microsoft.Azure.Relay.Bridge.Test
         [InlineData("-x", "AAAA", Marker)]
         [InlineData("-k=AAAA", "-k=" + Marker)]
         [InlineData("-k:AAAA", "-k:" + Marker)]
+        [InlineData("-k" + Marker + "abc=")]
+        [InlineData("-k" + Marker + "abcd")]
+        [InlineData("-k" + Marker + "=abc")]
+        [InlineData("-k", "AAAA", "-k" + Marker + "=")]
+        [InlineData("-s" + Marker)]
         public void CommandLineParseErrorDoesNotQuoteValue(params string[] args)
         {
             var ex = Assert.IsType<CommandParsingException>(LoadCommandLine(args));
