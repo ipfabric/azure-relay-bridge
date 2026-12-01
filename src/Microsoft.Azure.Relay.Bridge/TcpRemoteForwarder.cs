@@ -47,14 +47,7 @@ namespace Microsoft.Azure.Relay.Bridge
 
         internal static Uri CreateBaseAddress(string scheme, string targetServer, int targetPort, string targetPath)
         {
-            var baseAddress = new UriBuilder(scheme, targetServer, targetPort, targetPath);
-            // Relative paths resolve against the last '/', and the target check compares path prefixes,
-            // so the base path has to end with '/' to act as a directory.
-            if (!baseAddress.Path.EndsWith("/", StringComparison.Ordinal))
-            {
-                baseAddress.Path += "/";
-            }
-            return baseAddress.Uri;
+            return new UriBuilder(scheme, targetServer, targetPort, targetPath).Uri;
         }
 
         internal static HttpClientHandler CreateHttpHandler(bool insecure)
@@ -166,21 +159,29 @@ namespace Microsoft.Azure.Relay.Bridge
                 return false;
             }
 
+            // The relay name alone maps to the binding path as written. Below it, the binding path acts as a
+            // directory: relative paths resolve against the last '/', and the check below compares path prefixes.
             string relativePath = path.Substring(relaySubpath.Length);
+            Uri directory = baseUri;
             if (relativePath.StartsWith("/"))
             {
                 relativePath = relativePath.Substring(1);
+                if (!baseUri.AbsolutePath.EndsWith("/", StringComparison.Ordinal))
+                {
+                    // Resolving keeps an IPv6 zone id, which AbsoluteUri drops.
+                    directory = new Uri(baseUri, "./" + baseUri.Segments[baseUri.Segments.Length - 1] + "/");
+                }
             }
 
             int queryStart = relativePath.IndexOf('?');
             if (HasDotSegment(queryStart < 0 ? relativePath : relativePath.Substring(0, queryStart)) ||
-                !Uri.TryCreate(baseUri, relativePath, out Uri candidate) ||
+                !Uri.TryCreate(directory, relativePath, out Uri candidate) ||
                 !string.Equals(candidate.Scheme, baseUri.Scheme, StringComparison.OrdinalIgnoreCase) ||
                 // IdnHost keeps the IPv6 zone id, which Host drops.
                 !string.Equals(candidate.IdnHost, baseUri.IdnHost, StringComparison.OrdinalIgnoreCase) ||
                 candidate.Port != baseUri.Port ||
                 candidate.UserInfo.Length != 0 ||
-                !candidate.AbsolutePath.StartsWith(baseUri.AbsolutePath, StringComparison.Ordinal))
+                !candidate.AbsolutePath.StartsWith(directory.AbsolutePath, StringComparison.Ordinal))
             {
                 return false;
             }

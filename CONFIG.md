@@ -146,7 +146,10 @@ shall be used when forwarding requests to the target.
 - `relay_name`: Name of the relay to bind the forwarder to.
 - `host`: Host name or IP address to forward to.
 - `path` : Path prefix to append to the outgoing requests. The relay name 
-   is stripped.
+   is stripped. A request for the relay name alone goes to `path` as
+   written, so with `path: /api` a request for `/relay` goes to `/api`.
+   A request below the relay name goes below `path`, so `/relay/x` goes
+   to `/api/x`.
    Requests whose path resolves outside the configured host, port and
    path get 404 and are not forwarded.
 - `hostport`: TCP port number. (defaults to 443 for https and 80 for http)

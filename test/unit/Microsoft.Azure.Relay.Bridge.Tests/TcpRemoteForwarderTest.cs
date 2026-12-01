@@ -77,14 +77,47 @@ namespace Microsoft.Azure.Relay.Bridge.Test
         }
 
         [Theory]
-        [InlineData("/relay/x", "http://target:8080/api/x")]
-        [InlineData("/relay/apiother", "http://target:8080/api/apiother")]
-        [InlineData("/relay", "http://target:8080/api/")]
-        public void BasePathWithoutTrailingSlashIsADirectory(string pathAndQuery, string expected)
+        [InlineData("/api", "/relay", "http://target:8080/api")]
+        [InlineData("/api", "/relay?x=1", "http://target:8080/api?x=1")]
+        [InlineData("/api/", "/relay", "http://target:8080/api/")]
+        [InlineData("/", "/relay", "http://target:8080/")]
+        public void RelayNameMapsToTheBindingPathAsWritten(string targetPath, string pathAndQuery, string expected)
         {
-            Uri baseUri = TcpRemoteForwarder.CreateBaseAddress("http", "target", 8080, "/api");
+            Uri baseUri = TcpRemoteForwarder.CreateBaseAddress("http", "target", 8080, targetPath);
             Assert.True(TcpRemoteForwarder.TryGetTargetUri(baseUri, "/relay", new Uri(RelayHost + pathAndQuery), out Uri target));
             Assert.Equal(expected, target.AbsoluteUri);
+        }
+
+        [Theory]
+        [InlineData("/api", "/relay/", "http://target:8080/api/")]
+        [InlineData("/api", "/relay/x", "http://target:8080/api/x")]
+        [InlineData("/api", "/relay/apiother", "http://target:8080/api/apiother")]
+        [InlineData("/api", "/relay/?x=1", "http://target:8080/api/?x=1")]
+        [InlineData("/api/", "/relay/x", "http://target:8080/api/x")]
+        public void SubpathsMapBelowTheBindingPath(string targetPath, string pathAndQuery, string expected)
+        {
+            Uri baseUri = TcpRemoteForwarder.CreateBaseAddress("http", "target", 8080, targetPath);
+            Assert.True(TcpRemoteForwarder.TryGetTargetUri(baseUri, "/relay", new Uri(RelayHost + pathAndQuery), out Uri target));
+            Assert.Equal(expected, target.AbsoluteUri);
+        }
+
+        [Fact]
+        public void ScopedTargetKeepsItsZoneBelowTheBindingPath()
+        {
+            Uri baseUri = TcpRemoteForwarder.CreateBaseAddress("http", "fe80::1%eth0", 8080, "/api");
+            Assert.True(TcpRemoteForwarder.TryGetTargetUri(baseUri, "/relay", new Uri(RelayHost + "/relay/x"), out Uri target));
+            Assert.Equal("fe80::1%eth0", target.IdnHost);
+            Assert.Equal("/api/x", target.AbsolutePath);
+        }
+
+        [Theory]
+        [InlineData("/relay/http://target:8080/apiother")]
+        [InlineData("/relay/http://target:8080/api")]
+        public void SubpathOutsideBindingPathWithoutTrailingSlashIsRejected(string pathAndQuery)
+        {
+            Uri baseUri = TcpRemoteForwarder.CreateBaseAddress("http", "target", 8080, "/api");
+            Assert.False(TcpRemoteForwarder.TryGetTargetUri(baseUri, "/relay", new Uri(RelayHost + pathAndQuery), out Uri target));
+            Assert.Null(target);
         }
 
         [Fact]
