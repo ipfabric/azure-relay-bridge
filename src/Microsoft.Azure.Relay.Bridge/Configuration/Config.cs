@@ -83,11 +83,11 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
                 {
                     relayConnectionStringBuilder = ((val != null) ? new RelayConnectionStringBuilder(val) : new RelayConnectionStringBuilder());
                 }
-                catch (ArgumentException e)
+                catch (ArgumentException)
                 {
                     throw BridgeEventSource.Log.ArgumentOutOfRange(
                         nameof(AzureRelayConnectionString),
-                        string.Format(Strings.MsgConfigInvalidAzureRelayConnectionStringValue, e.Message, val),
+                        Strings.MsgConfigInvalidAzureRelayConnectionStringValue,
                         this);
                 }
             }
@@ -118,7 +118,7 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
                     {
                         throw BridgeEventSource.Log.ArgumentOutOfRange(
                             nameof(AzureRelayEndpoint),
-                            string.Format(Strings.MsgConfigInvalidAzureRelayEndpointValue, e.Message, val),
+                            string.Format(Strings.MsgConfigInvalidAzureRelayEndpointValue, e.Message),
                             this);
                     }
                 }
@@ -143,7 +143,7 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
                         {
                             throw BridgeEventSource.Log.ArgumentOutOfRange(
                                 nameof(AzureRelaySharedAccessKeyName),
-                                $"Invalid -K/AzureRelaySharedAccessKeyName value {val}",
+                                "Invalid -K/AzureRelaySharedAccessKeyName value. Use only letters, digits, '-' and '_'.",
                                 this);
                         }
                     }
@@ -173,7 +173,7 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
                 {
                     throw BridgeEventSource.Log.ArgumentOutOfRange(
                         nameof(AzureRelaySharedAccessKey),
-                        $"Invalid -k/AzureRelaySharedAccessKey value. {e.Message}: {val}",
+                        $"Invalid -k/AzureRelaySharedAccessKey value. {e.Message}",
                         this);
                 }
             }
@@ -195,11 +195,11 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
                         RelayConnectionStringBuilder.SharedAccessSignature = val;
                     }
                 }
-                catch (ArgumentException e)
+                catch (ArgumentException)
                 {
                     throw BridgeEventSource.Log.ArgumentOutOfRange(
                         nameof(AzureRelaySharedAccessSignature),
-                        $"Invalid -s/AzureRelaySharedAccessSignature value. {e.Message}: {val}",
+                        "Invalid -s/AzureRelaySharedAccessSignature value.",
                         this);
                 }
             }
@@ -1210,6 +1210,9 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
                     fileName, e.InnerException.InnerException?.Message, e));
             }
 
+            // The line and the parser's message can hold a key, a signature or a connection string,
+            // so the message names only the setting and the position.
+            string setting = string.Empty;
             if (fileName != null)
             {
                 using (var sr = new StreamReader(File.OpenRead(fileName)))
@@ -1219,12 +1222,15 @@ namespace Microsoft.Azure.Relay.Bridge.Configuration
                     {
                         line = sr.ReadLine();
                     }
-                    return BridgeEventSource.Log.ThrowingException(new ConfigException(
-                        fileName, $"Invalid value at {e.Start.Line}, {e.Start.Column}: {line} (message: {e.InnerException?.Message})", e));
+                    var key = Regex.Match(line ?? string.Empty, @"^\s*(?:-\s+)?([A-Za-z][A-Za-z0-9]*)\s*:");
+                    if (key.Success)
+                    {
+                        setting = $" for {key.Groups[1].Value}";
+                    }
                 }
             }
             return BridgeEventSource.Log.ThrowingException(new ConfigException(
-                fileName, e.InnerException?.Message, e));
+                fileName, $"Invalid value{setting} at line {e.Start.Line}, column {e.Start.Column}.", e));
         }
 
         static IDeserializer yamlDeserializer =

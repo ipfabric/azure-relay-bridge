@@ -38,16 +38,28 @@ namespace Microsoft.Azure.Relay.Bridge
             
             if ( http )
             {
-                var httpHandler = new HttpClientHandler();
-                if ( insecure )
-                {
-                    httpHandler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
-                }
-                this.httpClient = new HttpClient(httpHandler);
-                this.httpClient.BaseAddress = new UriBuilder(portName, targetServer, targetPort, targetPath).Uri;
+                this.httpClient = new HttpClient(CreateHttpHandler(insecure));
+                this.httpClient.BaseAddress = CreateBaseAddress(portName, targetServer, targetPort, targetPath);
                 this.httpClient.DefaultRequestHeaders.ExpectContinue = false;
                 this.relaySubpath = "/" + relayName;
             }
+        }
+
+        internal static Uri CreateBaseAddress(string scheme, string targetServer, int targetPort, string targetPath)
+        {
+            return new UriBuilder(scheme, targetServer, targetPort, targetPath).Uri;
+        }
+
+        internal static HttpClientHandler CreateHttpHandler(bool insecure)
+        {
+            // One handler serves all callers, so a shared cookie store would carry cookies between them.
+            // Cookie and Set-Cookie still pass through as ordinary headers.
+            var httpHandler = new HttpClientHandler { UseCookies = false };
+            if ( insecure )
+            {
+                httpHandler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+            }
+            return httpHandler;
         }
 
         public string PortName { get; }
@@ -107,7 +119,13 @@ namespace Microsoft.Azure.Relay.Bridge
             DateTime startTimeUtc = DateTime.UtcNow;
             try
             {
-                HttpRequestMessage requestMessage = CreateHttpRequestMessage(ctx);
+                if (!TryGetTargetUri(this.httpClient.BaseAddress, this.relaySubpath, ctx.Request.Url, out Uri targetUri))
+                {
+                    ctx.Response.StatusCode = HttpStatusCode.NotFound;
+                    await ctx.Response.CloseAsync();
+                    return;
+                }
+                HttpRequestMessage requestMessage = CreateHttpRequestMessage(ctx, targetUri);
                 HttpResponseMessage responseMessage = await this.httpClient.SendAsync(requestMessage);
                 await SendResponseAsync(ctx, responseMessage);
                 await ctx.Response.CloseAsync();
@@ -129,7 +147,64 @@ namespace Microsoft.Azure.Relay.Bridge
             }
         }
 
-        HttpRequestMessage CreateHttpRequestMessage(RelayedHttpListenerContext context)
+        internal static bool TryGetTargetUri(Uri baseUri, string relaySubpath, Uri requestUrl, out Uri target)
+        {
+            target = null;
+            // A relay name may end with '/', and the boundary check below adds its own.
+            relaySubpath = relaySubpath.TrimEnd('/');
+            string path = requestUrl.GetComponents(UriComponents.PathAndQuery, UriFormat.Unescaped);
+            if (!path.StartsWith(relaySubpath, StringComparison.OrdinalIgnoreCase) ||
+                (path.Length > relaySubpath.Length && path[relaySubpath.Length] != '/' && path[relaySubpath.Length] != '?'))
+            {
+                return false;
+            }
+
+            // The relay name alone maps to the binding path as written. Below it, the binding path acts as a
+            // directory: relative paths resolve against the last '/', and the check below compares path prefixes.
+            string relativePath = path.Substring(relaySubpath.Length);
+            Uri directory = baseUri;
+            if (relativePath.StartsWith("/"))
+            {
+                relativePath = relativePath.Substring(1);
+                if (!baseUri.AbsolutePath.EndsWith("/", StringComparison.Ordinal))
+                {
+                    // Resolving keeps an IPv6 zone id, which AbsoluteUri drops.
+                    directory = new Uri(baseUri, "./" + baseUri.Segments[baseUri.Segments.Length - 1] + "/");
+                }
+            }
+
+            int queryStart = relativePath.IndexOf('?');
+            if (HasDotSegment(queryStart < 0 ? relativePath : relativePath.Substring(0, queryStart)) ||
+                !Uri.TryCreate(directory, relativePath, out Uri candidate) ||
+                !string.Equals(candidate.Scheme, baseUri.Scheme, StringComparison.OrdinalIgnoreCase) ||
+                // IdnHost keeps the IPv6 zone id, which Host drops.
+                !string.Equals(candidate.IdnHost, baseUri.IdnHost, StringComparison.OrdinalIgnoreCase) ||
+                candidate.Port != baseUri.Port ||
+                candidate.UserInfo.Length != 0 ||
+                !candidate.AbsolutePath.StartsWith(directory.AbsolutePath, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            target = candidate;
+            return true;
+        }
+
+        static bool HasDotSegment(string path)
+        {
+            // Unescape until stable so that double-encoded dots are found too.
+            string previous;
+            do
+            {
+                previous = path;
+                path = Uri.UnescapeDataString(path);
+            }
+            while (path != previous);
+
+            return path.Split('/', '\\').Any(segment => segment == "." || segment == "..");
+        }
+
+        HttpRequestMessage CreateHttpRequestMessage(RelayedHttpListenerContext context, Uri targetUri)
         {
             var requestMessage = new HttpRequestMessage();
             if (context.Request.HasEntityBody)
@@ -149,16 +224,7 @@ namespace Microsoft.Azure.Relay.Bridge
                 }
             }
 
-            string relativePath = context.Request.Url.GetComponents(UriComponents.PathAndQuery, UriFormat.Unescaped);
-            if ( relativePath.StartsWith(this.relaySubpath) )
-            { 
-                relativePath = relativePath.Substring(this.relaySubpath.Length);
-                if (relativePath.StartsWith("/"))
-                {
-                    relativePath = relativePath.Substring(1);
-                }                
-            }
-            requestMessage.RequestUri = new Uri(httpClient.BaseAddress, relativePath);
+            requestMessage.RequestUri = targetUri;
             requestMessage.Method = new HttpMethod(context.Request.HttpMethod);
 
             foreach (var headerName in context.Request.Headers.AllKeys)

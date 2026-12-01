@@ -118,15 +118,15 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="MsgConfigInvalidAzureRelayEndpointValue" xml:space="preserve">
-    <value>Invalid -e/AzureRelayEndpoint value. {0}: {1}.</value>
+    <value>Invalid -e/AzureRelayEndpoint value. {0}</value>
   </data>
   <data name="MsgConfigInvalidAzureRelayConnectionStringValue" xml:space="preserve">
-    <value>Invalid -x/AzureRelayConnectionString value. {0}: {1}.</value>
+    <value>Invalid -x/AzureRelayConnectionString value. The value is not a valid Azure Relay connection string.</value>
   </data>
   <data name="MsgConfigInvalidAddressFamilyValue" xml:space="preserve">
     <value>Invalid -a/AddressFamily value: {0}. Valid values are "any" (Unspecified), "inet" (IPv4 only), or "inet6" (IPv6 only).  The default is "any".</value>
   </data>
   <data name="MsgConfigInvalidConnectionStringValue" xml:space="preserve">
-    <value>Invalid -x/ConnectionString value. {0}: {1}.</value>
+    <value>Invalid -x/ConnectionString value. The value is not a valid Azure Relay connection string.</value>
   </data>
 </root>
