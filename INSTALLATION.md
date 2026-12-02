@@ -293,7 +293,7 @@ is available.
 
 Run the tests with the runtime identifier for your host. For example, use
 `dotnet test -p:RuntimeIdentifier=linux-x64` on x64 Linux. The Windows and
-macOS CI jobs use `win-x64` and `osx-arm64`, respectively.
+macOS CI jobs use `win-x64` and `osx-x64`, respectively.
 
 For integration testing that installs and executes the emitted packages, run
 `verify-build.cmd` (Windows) or `verify-build.sh` (Linux). With Linux, the

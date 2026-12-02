@@ -18,15 +18,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15]
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
         include:
           - os: windows-latest
             windows: true
             rid: win-x64
           - os: ubuntu-latest
             rid: linux-x64
-          - os: macos-15
-            rid: osx-arm64
+          - os: macos-15-intel
+            rid: osx-x64
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -67,10 +67,10 @@ jobs:
         if: matrix.os == 'windows-latest'
       - name: Build for macOS-x64
         run: dotnet msbuild /t:Package /p:WindowsOnly=false /p:RuntimeIdentifier=osx-x64 /p:Configuration=Release /p:TargetFramework=net10.0 /p:VersionSuffix=rel /p:VersionPrefix=${{ env.MAJOR }}.${{ env.MINOR }}.${{ env.PATCH }}
-        if: matrix.os == 'macos-15'
+        if: runner.os == 'macOS'
       - name: Build for macOS-arm64
         run: dotnet msbuild /t:Package /p:WindowsOnly=false /p:RuntimeIdentifier=osx-arm64 /p:Configuration=Release /p:TargetFramework=net10.0 /p:VersionSuffix=rel /p:VersionPrefix=${{ env.MAJOR }}.${{ env.MINOR }}.${{ env.PATCH }}
-        if: matrix.os == 'macos-15'
+        if: runner.os == 'macOS'
       - name: Build for Linux-x64
         run: dotnet msbuild /t:Package /p:WindowsOnly=false /p:RuntimeIdentifier=linux-x64 /p:Configuration=Release /p:TargetFramework=net10.0 /p:VersionSuffix=rel /p:VersionPrefix=${{ env.MAJOR }}.${{ env.MINOR }}.${{ env.PATCH }}
         if: matrix.os == 'ubuntu-latest'
@@ -79,7 +79,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
 
       - name: Prepare macOS test networking
-        if: matrix.os == 'macos-15'
+        if: runner.os == 'macOS'
         # Workaround for https://github.com/actions/runner-images/issues/8649
         run: |
           echo -e "$(ipconfig getifaddr en0) $(hostname -f) $(hostname -s)" | sudo tee -a /etc/hosts
