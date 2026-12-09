@@ -4,15 +4,16 @@ on:
   workflow_dispatch:
   push:
     branches: [master, main]
-  create:
     tags:
       - "v*.*"
   pull_request:
     branches: [master, main]
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    permissions: write-all
     env:
       RELAY_TEST_CONFIGURED: ${{ secrets.AZBRIDGE_TEST_CXNSTRING != '' }}
     strategy:
@@ -34,15 +35,33 @@ jobs:
           mkdir artifacts
           mkdir artifacts/build
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # Mandatory to use the extract version from tag action
+          fetch-depth: 0 # The version step needs the tags
+          persist-credentials: false
 
       - name: Extract version from tag
-        uses: damienaicheh/extract-version-from-tag-action@v1.0.0
+        shell: bash
+        run: |
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            tag=$GITHUB_REF_NAME
+          else
+            tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+          fi
+          re='^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$'
+          if [[ ! $tag =~ $re ]]; then
+            printf 'Tag %q is not vMAJOR.MINOR.PATCH[-suffix]\n' "$tag" >&2
+            exit 1
+          fi
+          {
+            echo "MAJOR=${BASH_REMATCH[1]}"
+            echo "MINOR=${BASH_REMATCH[2]}"
+            echo "PATCH=${BASH_REMATCH[3]}"
+          } >> "$GITHUB_ENV"
+          echo "Version ${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]} from tag $tag"
 
       - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
 
@@ -78,6 +97,27 @@ jobs:
         run: dotnet msbuild /t:Restore,Package /p:WindowsOnly=false /p:RuntimeIdentifier=linux-arm64 /p:Configuration=Release /p:TargetFramework=net10.0 /p:VersionSuffix=rel /p:VersionPrefix=${{ env.MAJOR }}.${{ env.MINOR }}.${{ env.PATCH }}
         if: matrix.os == 'ubuntu-latest'
 
+      - name: Check the Linux x64 tarball
+        run: |
+          dir="$RUNNER_TEMP/azbridge"
+          mkdir "$dir"
+          tar --no-same-owner -xzf "artifacts/build/net10.0/azbridge.$MAJOR.$MINOR.$PATCH.linux-x64.tar.gz" -C "$dir"
+          if [ ! -s "$dir/LICENSE.txt" ]; then
+            echo "::error::LICENSE.txt is missing from the linux-x64 tarball"
+            exit 1
+          fi
+          if [ ! -x "$dir/azbridge" ]; then
+            echo "::error::azbridge is not executable in the linux-x64 tarball"
+            exit 1
+          fi
+          help="$("$dir/azbridge" --help)"
+          printf '%s\n' "$help"
+          if ! grep -q 'Usage:' <<< "$help"; then
+            echo "::error::azbridge --help did not print its usage text"
+            exit 1
+          fi
+        if: matrix.os == 'ubuntu-latest'
+
       - name: Prepare macOS test networking
         if: runner.os == 'macOS'
         # Workaround for https://github.com/actions/runner-images/issues/8649
@@ -94,12 +134,12 @@ jobs:
           AZBRIDGE_TEST_CXNSTRING: ${{ secrets.AZBRIDGE_TEST_CXNSTRING }}
         run: dotnet test --no-build /p:TargetFramework=net10.0 /p:RuntimeIdentifier=${{ matrix.rid }} /p:Configuration=Debug --filter "Category=AzureRelay"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: XBuild-${{ matrix.os }}
           path: artifacts/build/net10.0
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: XBuild-Docker-Images-ubuntu-latest
           path: artifacts/build/images
@@ -121,17 +161,68 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
+    concurrency: release-${{ github.ref }}
     permissions:
-      contents: write
+      contents: write # create the draft release and upload its assets
+      id-token: write # sign the build provenance
+      attestations: write # store the build provenance
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
     steps:
+      - name: Check the tag and remove its old drafts
+        run: |
+          commit="$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)"
+          if [ "$commit" != "$GITHUB_SHA" ]; then
+            echo "::error::Tag $TAG points at $commit, but this run built $GITHUB_SHA"
+            exit 1
+          fi
+          releases="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == env.TAG) | "\(.id) \(.draft)"')"
+          if grep -q ' false$' <<< "$releases"; then
+            echo "::error::Release $TAG is already published"
+            exit 1
+          fi
+          while read -r id _; do
+            if [ -n "$id" ]; then
+              gh api -X DELETE "repos/$GH_REPO/releases/$id"
+            fi
+          done <<< "$releases"
+
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: ./artifacts
 
-      - name: Generate Release
-        uses: ncipollo/release-action@v1
+      - name: Check that every build artifact arrived
+        run: |
+          for name in XBuild-ubuntu-latest XBuild-windows-latest XBuild-macos-15-intel XBuild-Docker-Images-ubuntu-latest; do
+            if [ -z "$(ls -A "artifacts/$name" 2>/dev/null)" ]; then
+              echo "::error::Build artifact $name is missing or empty"
+              exit 1
+            fi
+          done
+          ls -l artifacts/*
+
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          artifacts: "artifacts/**/*"
-          generateReleaseNotes: true
-          allowUpdates: true
+          subject-path: artifacts/*/*
+
+      - name: Verify the attestation of every file
+        run: |
+          for file in artifacts/*/*; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" \
+              --cert-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
+              --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
+          done
+
+      - name: Record the checksums
+        run: |
+          sums="$(cd artifacts && sha256sum -- */*)"
+          printf '~~~text\n%s\n~~~\n' "$sums" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # A maintainer reviews the draft and publishes it, see RELEASING.md.
+      # Publishing makes the release immutable.
+      - name: Create the draft release
+        run: gh release create "$TAG" artifacts/*/* --draft --verify-tag --generate-notes
